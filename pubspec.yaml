@@ -1,0 +1,23 @@
+name: country_atlas
+description: "Атлас стран на Flutter. Куприков Антон, П-2-24."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.9.0
+  get_it: ^9.2.0
+  pretty_dio_logger: ^1.4.0
+  shared_preferences: ^2.5.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
