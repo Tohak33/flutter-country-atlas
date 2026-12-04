@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:country_atlas/main.dart';
@@ -83,8 +84,17 @@ void main() {
     'Demonstration supports search, details, favorites and comparison',
     (tester) async {
       await tester.pumpWidget(AtlasApp(services: services));
-      await tester.tap(find.text('Япония'));
-      await tester.pumpAndSettle();
+      expect(find.text('Подключить API'), findsNothing);
+      expect(find.byTooltip('Настройки API'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Jap');
+      await tester.pump();
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
       final japanTile = find.widgetWithText(ListTile, 'Japan');
       expect(find.text('Canada'), findsNothing);
 
@@ -119,6 +129,43 @@ void main() {
       expect(find.text('Tokyo'), findsOneWidget);
     },
   );
+
+  testWidgets('Typing batches network searches and discards stale results', (
+    tester,
+  ) async {
+    services<ApiCredentials>().key = 'test-key';
+    final requests = <RequestOptions>[];
+    final japanResponse = Completer<ResponseBody>();
+    services<Dio>().httpClientAdapter = _TestAdapter((options) async {
+      requests.add(options);
+      if (options.queryParameters['name'] == 'Japan') {
+        return japanResponse.future;
+      }
+      return _json('[{"iso2":"CA","name":"Canada","capital":"Ottawa"}]', 200);
+    });
+    await tester.pumpWidget(AtlasApp(services: services));
+    final search = find.byType(TextField);
+
+    await tester.enterText(search, 'Jap');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(search, 'Japan');
+    await tester.pump(const Duration(milliseconds: 349));
+    expect(requests, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(requests.single.queryParameters['name'], 'Japan');
+
+    await tester.enterText(search, 'Canada');
+    expect(requests.single.cancelToken!.isCancelled, isTrue);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(requests.last.queryParameters['name'], 'Canada');
+    japanResponse.complete(
+      _json('[{"iso2":"JP","name":"Japan","capital":"Tokyo"}]', 200),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ottawa'), findsOneWidget);
+    expect(find.text('Tokyo'), findsNothing);
+  });
 
   testWidgets(
     'A rejected API key is explained and a failed search can be retried',

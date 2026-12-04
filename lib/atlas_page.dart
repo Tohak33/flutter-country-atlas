@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -32,6 +34,7 @@ class _AtlasPageState extends State<AtlasPage> {
   final _selected = <String>{};
   late final _favorites = widget.favorites.read();
   late List<Country> _results = widget.credentials.isDemo ? demoCountries : [];
+  Timer? _searchDelay;
   CancelToken? _request;
   String? _lastQuery;
   String? _error;
@@ -42,13 +45,36 @@ class _AtlasPageState extends State<AtlasPage> {
 
   @override
   void dispose() {
+    _searchDelay?.cancel();
     _request?.cancel();
     _query.dispose();
     super.dispose();
   }
 
+  void _onQueryChanged(String input) {
+    final query = input.trim();
+    if (query.isEmpty || _isDemo) {
+      _search(query);
+      return;
+    }
+
+    _searchDelay?.cancel();
+    _request?.cancel();
+    setState(() {
+      _request = null;
+      _error = null;
+      _lastQuery = query;
+      _results = [];
+      _searchDelay = Timer(
+        const Duration(milliseconds: 350),
+        () => _search(query),
+      );
+    });
+  }
+
   Future<void> _search(String input) async {
-    FocusScope.of(context).unfocus();
+    _searchDelay?.cancel();
+    _searchDelay = null;
     final query = input.trim();
     _request?.cancel();
     if (query.isEmpty || _isDemo) {
@@ -251,18 +277,13 @@ class _AtlasPageState extends State<AtlasPage> {
     TextField(
       controller: _query,
       textInputAction: TextInputAction.search,
-      onSubmitted: _search,
+      onChanged: _onQueryChanged,
       decoration: InputDecoration(
         labelText: 'Название страны',
         hintText: 'Например, Japan',
         filled: true,
         fillColor: Colors.white,
         prefixIcon: const Icon(Icons.search),
-        suffixIcon: IconButton(
-          tooltip: 'Найти страну',
-          onPressed: () => _search(_query.text),
-          icon: const Icon(Icons.arrow_forward),
-        ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
@@ -274,15 +295,10 @@ class _AtlasPageState extends State<AtlasPage> {
           ActionChip(
             label: Text(entry.value),
             onPressed: () {
+              FocusScope.of(context).unfocus();
               _query.text = entry.key;
               _search(entry.key);
             },
-          ),
-        if (_isDemo)
-          ActionChip(
-            avatar: const Icon(Icons.bolt_outlined, size: 18),
-            label: const Text('Подключить API'),
-            onPressed: _configure,
           ),
       ],
     ),
@@ -296,7 +312,7 @@ class _AtlasPageState extends State<AtlasPage> {
       ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
     ),
     const SizedBox(height: 10),
-    if (_request != null)
+    if (_searchDelay != null || _request != null)
       const LinearProgressIndicator()
     else if (_error case final message?)
       InfoCard(
