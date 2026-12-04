@@ -110,7 +110,7 @@ class _AtlasPageState extends State<AtlasPage> {
       return 'Проверьте ключ и доступ к Country API в настройках.';
     }
     return switch (error.response?.statusCode) {
-      400 => 'Проверьте название страны или её код ISO.',
+      400 => 'Проверьте название страны.',
       401 || 403 => 'Проверьте ключ и доступ к Country API в настройках.',
       429 => 'Лимит запросов исчерпан. Повторите поиск позже.',
       final int status => 'Сервис вернул ошибку HTTP $status.',
@@ -253,8 +253,8 @@ class _AtlasPageState extends State<AtlasPage> {
       textInputAction: TextInputAction.search,
       onSubmitted: _search,
       decoration: InputDecoration(
-        labelText: 'Страна или код ISO',
-        hintText: 'Например, Japan или JP',
+        labelText: 'Название страны',
+        hintText: 'Например, Japan',
         filled: true,
         fillColor: Colors.white,
         prefixIcon: const Icon(Icons.search),
@@ -295,7 +295,6 @@ class _AtlasPageState extends State<AtlasPage> {
         context,
       ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
     ),
-    if (_isDemo) const Text('Демо-режим · локальные примеры'),
     const SizedBox(height: 10),
     if (_request != null)
       const LinearProgressIndicator()
@@ -313,7 +312,7 @@ class _AtlasPageState extends State<AtlasPage> {
       InfoCard(
         icon: Icons.travel_explore,
         message: _lastQuery == null
-            ? 'Введите название страны на английском или её код ISO.'
+            ? 'Введите название страны на английском.'
             : 'Страны не найдены. Проверьте название или попробуйте другой запрос.',
       )
     else
